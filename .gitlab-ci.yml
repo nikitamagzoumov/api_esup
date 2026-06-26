@@ -1,0 +1,39 @@
+image: node:20-alpine
+
+cache:
+  key:
+    files:
+      - package-lock.json
+  paths:
+    - .npm/
+    - node_modules/
+
+before_script:
+  - npm ci --cache .npm --prefer-offline
+  - npx prisma generate
+
+stages:
+  - lint
+  - test
+  - build
+
+lint_code:
+  stage: lint
+  script:
+    - npm run lint
+
+run_unit_tests:
+  stage: test
+  script:
+    - npm run test -- --maxWorkers=2
+  variables:
+    NODE_ENV: test
+
+build_api:
+  stage: build
+  script:
+    - npm run build
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 hour

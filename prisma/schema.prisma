@@ -1,0 +1,141 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma"
+  moduleFormat  = "cjs"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                    String         @id @unique @default(cuid())
+  casId                 String         @unique
+  firstName             String
+  lastName              String
+  email                 String
+  password              String
+  role                  Role
+  student               Student?       @relation("UserStudent")
+  supervisedInternships Internship[]   @relation("InternshipSupervisor")
+  filledOffers          Offer[]
+  validatedReports      Report[]       @relation("validatedBy")
+  comments              Comment[]
+  notifications         Notification[]
+}
+
+model Student {
+  id           String        @id @unique @default(cuid())
+  groupTp      String?
+  user         User          @relation("UserStudent", fields: [userId], references: [id])
+  userId       String        @unique
+  applications Application[]
+  internship   Internship?
+  reports      Report[]
+}
+
+model Offer {
+  id             String        @id @unique @default(cuid())
+  url            String?
+  title          String?
+  description    String?
+  company        String?
+  status         OfferStatus   @default(WAITING)
+  filledBy       User?         @relation(fields: [filledByUserId], references: [id])
+  address        String?
+  country        String?
+  filledByUserId String?
+  applications   Application[]
+  internship     Internship?
+}
+
+model Application {
+  id          String   @id @unique @default(cuid())
+  date        DateTime
+  offer       Offer    @relation(fields: [offerId], references: [id])
+  submittedBy Student  @relation(fields: [studentId], references: [id])
+  offerId     String
+  studentId   String
+}
+
+model Internship {
+  id           String    @id @unique @default(cuid())
+  startDate    DateTime?
+  endDate      DateTime?
+  carriedBy    Student   @relation(fields: [studentId], references: [id])
+  offer        Offer     @relation(fields: [offerId], references: [id])
+  studentId    String    @unique
+  offerId      String    @unique
+  supervisor   User?     @relation("InternshipSupervisor", fields: [supervisorId], references: [id])
+  supervisorId String?
+}
+
+model Report {
+  id           String       @id @unique @default(cuid())
+  fileUrl      String?
+  deliveryDate DateTime?
+  deadline     DateTime?
+  status       ReportStatus
+  author       Student      @relation(fields: [studentId], references: [id])
+  validatedBy  User?        @relation("validatedBy", fields: [validatorId], references: [id])
+  comments     Comment[]
+  studentId    String
+  validatorId  String?
+}
+
+model Comment {
+  id        String   @id @unique @default(cuid())
+  text      String
+  createdAt DateTime @default(now())
+  report    Report   @relation(fields: [reportId], references: [id])
+  author    User     @relation(fields: [userId], references: [id])
+  reportId  String
+  userId    String
+}
+
+model Notification {
+  id        String           @id @unique @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+}
+
+enum NotificationType {
+  DEADLINE_REMINDER
+  DOCUMENT_SUBMITTED
+  COMMENT_ADDED
+  REPORT_VALIDATED
+  REPORT_REFUSED
+}
+
+enum OfferStatus {
+  WAITING
+  AVAILABLE
+  REFUSED
+  PROVIDED
+}
+
+enum Role {
+  STUDENT
+  TUTOR_TEACHER
+  INTERNSHIP_MANAGER
+}
+
+enum ReportStatus {
+  UNFILLED
+  WAITING
+  VALIDATED
+  REFUSED
+}
